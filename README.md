@@ -225,6 +225,22 @@ Pass `-DAPP_VERSION=x.y` to embed a local version. The default `0.0` development
 
 </details>
 
+### Rust version
+
+A Rust port lives beside the C++ sources and builds with Cargo. You need a current stable Rust toolchain from [rustup](https://rustup.rs); on Windows, also the Visual Studio C++ build tools and Windows SDK. On Debian or Ubuntu, install the development packages first:
+
+```sh
+sudo apt install build-essential pkg-config libgl1-mesa-dev libx11-dev \
+  libxrandr-dev libxcursor-dev libxi-dev libxkbcommon-dev libwayland-dev
+```
+
+```sh
+cargo build --release --locked
+cargo test --locked
+```
+
+The executable is written to `target/release/DotaManager` (`DotaManager.exe` on Windows, linked against the static MSVC runtime). Set the `APP_VERSION=vX.Y` and `APP_RELEASE_CHANNEL=stable|alpha` environment variables to embed a version and channel; without them the build is a `0.0` stable development build. The [Rust checks](https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/rust.yaml) workflow runs `cargo fmt --check`, Clippy, the tests and a release build on Windows and Linux. Releases are still built from the C++ sources.
+
 ### Tests and CI
 
 Regression tests stay in `tests/` and have their own CMake configuration. They are disabled by default (`DOTAMANAGER_BUILD_TESTS=OFF`), are not linked into the application, and are not installed or included in the executable/AppImage release assets. Source archives keep the tests so contributors and package maintainers can reproduce the checks.
