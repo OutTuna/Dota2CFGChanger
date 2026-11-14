@@ -71,3 +71,5 @@ __pycache__/
 /packaging/aur/*.pkg.tar.zst
 
 /docs/NIXPKGS_PR.md
+
+/target/
