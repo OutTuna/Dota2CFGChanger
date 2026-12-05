@@ -470,6 +470,8 @@ dependencies = [
  "eframe",
  "fs4",
  "image",
+ "libc",
+ "same-file",
  "serde",
  "serde_json",
  "sha2",
