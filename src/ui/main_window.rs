@@ -131,7 +131,7 @@ fn pick_folder(target: PathTarget, title: &'static str) {
         }
         _ => {}
     };
-    if cfg!(target_os = "linux") {
+    if cfg!(not(windows)) {
         file_tasks_start(move || {
             let choice = platform::browse_for_folder(title);
             Some(Box::new(move || apply(choice)))

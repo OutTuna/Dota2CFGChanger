@@ -155,6 +155,35 @@ fn pick_folder(title: &str) -> FolderChoice {
     }
 }
 
+#[cfg(target_os = "macos")]
+fn pick_folder(title: &str) -> FolderChoice {
+    use std::process::{Command, Stdio};
+
+    let Ok(output) = Command::new("osascript")
+        .args([
+            "-e",
+            "on run argv",
+            "-e",
+            "POSIX path of (choose folder with prompt (item 1 of argv))",
+            "-e",
+            "end run",
+            title,
+        ])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+    else {
+        return FolderChoice::Unavailable;
+    };
+    let text = String::from_utf8_lossy(&output.stdout);
+    let result = text.trim_end_matches(['\n', '\r']);
+    if output.status.success() && !result.is_empty() {
+        FolderChoice::Picked(result.to_string())
+    } else {
+        FolderChoice::Cancelled
+    }
+}
+
 pub fn browse_for_folder(title: &str) -> FolderChoice {
     #[cfg(windows)]
     {
@@ -163,11 +192,11 @@ pub fn browse_for_folder(title: &str) -> FolderChoice {
             _ => FolderChoice::Cancelled,
         }
     }
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     {
         pick_folder(title)
     }
-    #[cfg(not(any(windows, target_os = "linux")))]
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     {
         let _ = title;
         FolderChoice::Cancelled
