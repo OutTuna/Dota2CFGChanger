@@ -1,0 +1,262 @@
+name: Rust Build & Release (Windows + Linux)
+
+on:
+  push:
+    branches: [ "rust-project" ]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "build.rs"
+      - ".cargo/**"
+      - "src/**/*.rs"
+      - "tests/**/*.rs"
+      - "resources/**"
+      - "scripts/compute-next-version.sh"
+      - "scripts/check-appimage.sh"
+      - "scripts/check-appimage-abi.py"
+      - ".github/workflows/rust-release.yaml"
+  workflow_dispatch:
+    inputs:
+      force_major:
+        description: "Force a major version bump (rust-vX.Y -> rust-v(X+1).0)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: rust-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  compute-version:
+    if: github.ref == 'refs/heads/rust-project'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.version }}
+      version: ${{ steps.app.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Compute version
+        id: version
+        env:
+          FORCE_MAJOR: ${{ inputs.force_major || 'false' }}
+          TAG_PREFIX: rust-v
+        run: bash scripts/compute-next-version.sh
+      - name: Derive application version
+        id: app
+        env:
+          TAG: ${{ steps.version.outputs.version }}
+        run: |
+          [[ "$TAG" =~ ^rust-v[0-9]+\.[0-9]+$ ]] || exit 1
+          echo "version=${TAG#rust-}" >> "$GITHUB_OUTPUT"
+
+  build-windows:
+    needs: compute-version
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      APP_VERSION: ${{ needs.compute-version.outputs.version }}
+      APP_RELEASE_CHANNEL: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version --verbose
+      - name: Cache Cargo registry and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-release-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Regression tests
+        run: cargo test --locked
+      - name: Build
+        run: cargo build --release --locked
+      - name: Upload Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: DotaManager-Windows
+          path: target/release/DotaManager.exe
+          if-no-files-found: error
+
+  build-linux:
+    needs: compute-version
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    env:
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+      ARCH: x86_64
+      APP_VERSION: ${{ needs.compute-version.outputs.version }}
+      APP_RELEASE_CHANNEL: stable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install Linux Dependencies
+        run: |
+          if [ -f /etc/apt/sources.list ]; then
+            sudo sed -i \
+              -e 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+              -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+              /etc/apt/sources.list
+          fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libgl1-mesa-dev libx11-dev libxrandr-dev \
+            libxcursor-dev libxi-dev libxkbcommon-dev libwayland-dev
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version --verbose
+      - name: Cache Cargo registry and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: cargo-release-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock') }}
+      - name: Regression tests
+        run: cargo test --locked
+      - name: Build
+        run: cargo build --release --locked
+      - name: Download linuxdeploy + AppImage plugin
+        run: |
+          mkdir -p "$HOME/ld"
+          base=https://github.com/linuxdeploy
+          wget -q -O "$HOME/ld/linuxdeploy" \
+            "$base/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage"
+          wget -q -O "$HOME/ld/linuxdeploy-plugin-appimage" \
+            "$base/linuxdeploy-plugin-appimage/releases/download/1-alpha-20250213-1/linuxdeploy-plugin-appimage-x86_64.AppImage"
+          echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  $HOME/ld/linuxdeploy" | sha256sum -c -
+          echo "992d502a248e14ab185448ddf6f6e7d25558cb84d4623c354c3af350c25fccb3  $HOME/ld/linuxdeploy-plugin-appimage" | sha256sum -c -
+          chmod +x "$HOME/ld/"*
+          echo "$HOME/ld" >> "$GITHUB_PATH"
+      - name: Create AppImage
+        run: |
+          cat > dotamanager.desktop << 'EOF'
+          [Desktop Entry]
+          Name=Dota2 CFG Changer
+          Comment=Copy Dota 2 configs between Steam accounts
+          Exec=DotaManager
+          Icon=dotamanager
+          Type=Application
+          Categories=Utility;
+          EOF
+
+          cp resources/icons/dotamanager.png dotamanager.png
+
+          mkdir -p AppDir/usr/bin
+          cp target/release/DotaManager AppDir/usr/bin/
+
+          linuxdeploy \
+            --appdir AppDir \
+            --executable AppDir/usr/bin/DotaManager \
+            --desktop-file dotamanager.desktop \
+            --icon-file dotamanager.png \
+            --output appimage
+
+          mkdir -p linux-artifact
+          mv ./*.AppImage linux-artifact/
+          ls -la linux-artifact/
+      - name: Upload Artifact
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: DotaManager-Linux
+          path: linux-artifact/*.AppImage
+          if-no-files-found: error
+
+  check-appimage:
+    needs: build-linux
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Download Linux artifact
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: DotaManager-Linux
+          path: linux-artifact
+      - name: Install runtime check dependencies
+        run: |
+          if [ -f /etc/apt/sources.list ]; then
+            sudo sed -i \
+              -e 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+              -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
+              /etc/apt/sources.list
+          fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            binutils python3 xvfb xauth x11-utils libgl1 libglx-mesa0 libgl1-mesa-dri libegl1 \
+            libx11-6 libxcursor1 libxi6 libxrandr2 libxkbcommon0 libxkbcommon-x11-0 fonts-dejavu-core
+      - name: Check ABI and launch AppImage
+        run: |
+          shopt -s nullglob
+          images=(linux-artifact/*.AppImage)
+          if [ "${#images[@]}" -ne 1 ]; then
+            echo "Expected exactly one AppImage, found ${#images[@]}" >&2
+            exit 1
+          fi
+          bash scripts/check-appimage.sh "${images[0]}"
+
+  release:
+    permissions:
+      contents: write
+    if: github.ref == 'refs/heads/rust-project'
+    needs: [compute-version, build-windows, build-linux, check-appimage]
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+      - name: Download all artifacts
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+      - name: Tag and release
+        env:
+          TAG: ${{ needs.compute-version.outputs.tag }}
+          VERSION: ${{ needs.compute-version.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == "refs/heads/rust-project" ]] || exit 1
+          [[ "$TAG" == "rust-$VERSION" && "$VERSION" =~ ^v[0-9]+\.[0-9]+$ && "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          [[ -f DotaManager-Windows/DotaManager.exe ]] || exit 1
+          shopt -s nullglob
+          images=(DotaManager-Linux/*.AppImage)
+          [[ ${#images[@]} -eq 1 ]] || exit 1
+          [[ "$(basename "${images[0]}")" == "Dota2_CFG_Changer-x86_64.AppImage" ]] || exit 1
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            git tag "$TAG"
+            git push origin "$TAG"
+          fi
+          gh release delete rust-latest --yes --cleanup-tag 2>/dev/null || true
+          gh release create rust-latest \
+            --target "$GITHUB_SHA" \
+            --title "Latest Build ($VERSION)" \
+            --latest=false \
+            --notes "Automated Rust build $VERSION from commit $GITHUB_SHA" \
+            DotaManager-Windows/DotaManager.exe \
+            "${images[0]}"

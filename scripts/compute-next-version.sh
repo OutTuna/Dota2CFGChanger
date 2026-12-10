@@ -3,15 +3,16 @@
 set -euo pipefail
 
 FORCE_MAJOR="${FORCE_MAJOR:-false}"
+TAG_PREFIX="${TAG_PREFIX:-v}"
 
 git fetch --tags --force --quiet || true
 
-LAST_TAG=$(git tag --list 'v[0-9]*.[0-9]*' | sort -V | tail -n1)
+LAST_TAG=$(git tag --list "${TAG_PREFIX}[0-9]*.[0-9]*" | sort -V | tail -n1)
 
 if [ -z "$LAST_TAG" ]; then
-  NEW_VERSION="v1.0"
+  NEW_VERSION="${TAG_PREFIX}1.0"
   IS_MAJOR="false"
-  echo "No existing vX.Y tag found -- starting at $NEW_VERSION" >&2
+  echo "No existing ${TAG_PREFIX}X.Y tag found -- starting at $NEW_VERSION" >&2
 else
   echo "Last tag: $LAST_TAG" >&2
   COMMITS=$(git log "${LAST_TAG}..HEAD" --pretty=%B || true)
@@ -34,15 +35,15 @@ else
     echo "Major bump: found conventional-commit '!' breaking-change marker" >&2
   fi
 
-  VER="${LAST_TAG#v}"
+  VER="${LAST_TAG#"$TAG_PREFIX"}"
   MAJOR="${VER%%.*}"
   MINOR="${VER##*.}"
 
   if [ "$MAJOR_BUMP" = true ]; then
-    NEW_VERSION="v$((MAJOR + 1)).0"
+    NEW_VERSION="${TAG_PREFIX}$((MAJOR + 1)).0"
     IS_MAJOR="true"
   else
-    NEW_VERSION="v${MAJOR}.$((MINOR + 1))"
+    NEW_VERSION="${TAG_PREFIX}${MAJOR}.$((MINOR + 1))"
     IS_MAJOR="false"
   fi
 fi
