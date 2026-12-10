@@ -2,7 +2,7 @@ use crate::logic::error::{Error, Result};
 use serde_json::Value;
 
 pub const REPOSITORY_URL: &str = "https://github.com/OutTuna/Dota2CFGChanger";
-pub const RELEASE_URL: &str = "https://github.com/OutTuna/Dota2CFGChanger/releases/tag/latest";
+pub const RELEASE_URL: &str = "https://github.com/OutTuna/Dota2CFGChanger/releases/tag/rust-latest";
 pub const MAX_UPDATE_BYTES: u64 = 512 * 1024 * 1024;
 pub const WINDOWS_ASSET_NAME: &str = "DotaManager.exe";
 pub const LINUX_ASSET_NAME: &str = "Dota2_CFG_Changer-x86_64.AppImage";
@@ -99,7 +99,7 @@ pub fn parse_release_info(body: &str, windows: bool) -> Result<ReleaseInfo> {
     if bool_field(&release, "draft")? {
         return Err(Error::other("Release is a draft"));
     }
-    if text_field(&release, "tag_name")? != "latest" {
+    if text_field(&release, "tag_name")? != "rust-latest" {
         return Err(Error::other("Unexpected release tag"));
     }
     let version = release_version(text_field(&release, "name")?)
@@ -118,7 +118,7 @@ pub fn parse_release_info(body: &str, windows: bool) -> Result<ReleaseInfo> {
     } else {
         LINUX_ASSET_NAME
     };
-    let expected = format!("{REPOSITORY_URL}/releases/download/latest/{wanted}");
+    let expected = format!("{REPOSITORY_URL}/releases/download/rust-latest/{wanted}");
     for asset in assets {
         if !asset.is_object() {
             return Err(Error::other("Release asset is not an object"));

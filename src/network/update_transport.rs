@@ -8,7 +8,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::Duration;
 
-const RELEASE_API_URL: &str = "https://api.github.com/repos/OutTuna/Dota2CFGChanger/releases/tags/latest";
+const RELEASE_API_URL: &str =
+    "https://api.github.com/repos/OutTuna/Dota2CFGChanger/releases/tags/rust-latest";
 const USER_AGENT: &str = "DotaManager";
 const MAX_RELEASE_BYTES: usize = 2 * 1024 * 1024;
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
@@ -138,7 +139,10 @@ pub fn download_update_asset(
     partial: &Path,
     progress: &dyn Fn(u64) -> bool,
 ) -> Result<()> {
-    let expected = format!("{REPOSITORY_URL}/releases/download/latest/{}", release.asset_name);
+    let expected = format!(
+        "{REPOSITORY_URL}/releases/download/rust-latest/{}",
+        release.asset_name
+    );
     if (release.asset_name != WINDOWS_ASSET_NAME && release.asset_name != LINUX_ASSET_NAME)
         || release.download_url != expected
     {
