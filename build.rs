@@ -51,7 +51,7 @@ fn embed_windows_resources(version: &str, parts: &[&str]) {
         )
         .set("FileVersion", version)
         .set("InternalName", "DotaManager")
-        .set("OriginalFilename", "DotaManager.exe")
+        .set("OriginalFilename", "DotaManager-Rust.exe")
         .set("ProductName", "Dota 2 Config Manager")
         .set("ProductVersion", version)
         .set("LegalCopyright", "OutTuna");

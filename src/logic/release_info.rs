@@ -4,7 +4,7 @@ use serde_json::Value;
 pub const REPOSITORY_URL: &str = "https://github.com/OutTuna/Dota2CFGChanger";
 pub const RELEASE_URL: &str = "https://github.com/OutTuna/Dota2CFGChanger/releases/tag/rust-latest";
 pub const MAX_UPDATE_BYTES: u64 = 512 * 1024 * 1024;
-pub const WINDOWS_ASSET_NAME: &str = "DotaManager.exe";
+pub const WINDOWS_ASSET_NAME: &str = "DotaManager-Rust.exe";
 pub const LINUX_ASSET_NAME: &str = "Dota2_CFG_Changer-x86_64.AppImage";
 
 #[cfg(windows)]

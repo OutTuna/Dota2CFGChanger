@@ -10,7 +10,7 @@ name = "dotamanager"
 path = "src/lib.rs"
 
 [[bin]]
-name = "DotaManager"
+name = "DotaManager-Rust"
 path = "src/main.rs"
 
 [profile.release]

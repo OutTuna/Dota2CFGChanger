@@ -88,7 +88,7 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: DotaManager-Windows
-          path: target/release/DotaManager.exe
+          path: target/release/DotaManager-Rust.exe
           if-no-files-found: error
 
   build-linux:
@@ -160,7 +160,7 @@ jobs:
           cp resources/icons/dotamanager.png dotamanager.png
 
           mkdir -p AppDir/usr/bin
-          cp target/release/DotaManager AppDir/usr/bin/
+          cp target/release/DotaManager-Rust AppDir/usr/bin/DotaManager
 
           linuxdeploy \
             --appdir AppDir \
@@ -241,7 +241,7 @@ jobs:
           set -euo pipefail
           [[ "$GITHUB_REF" == "refs/heads/rust-project" ]] || exit 1
           [[ "$TAG" == "rust-$VERSION" && "$VERSION" =~ ^v[0-9]+\.[0-9]+$ && "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
-          [[ -f DotaManager-Windows/DotaManager.exe ]] || exit 1
+          [[ -f DotaManager-Windows/DotaManager-Rust.exe ]] || exit 1
           shopt -s nullglob
           images=(DotaManager-Linux/*.AppImage)
           [[ ${#images[@]} -eq 1 ]] || exit 1
@@ -258,5 +258,5 @@ jobs:
             --title "Latest Build ($VERSION)" \
             --latest=false \
             --notes "Automated Rust build $VERSION from commit $GITHUB_SHA" \
-            DotaManager-Windows/DotaManager.exe \
+            DotaManager-Windows/DotaManager-Rust.exe \
             "${images[0]}"

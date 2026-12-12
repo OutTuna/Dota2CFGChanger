@@ -239,7 +239,7 @@ cargo build --release --locked
 cargo test --locked
 ```
 
-The executable is written to `target/release/DotaManager` (`DotaManager.exe` on Windows, linked against the static MSVC runtime). Set the `APP_VERSION=vX.Y` and `APP_RELEASE_CHANNEL=stable|alpha` environment variables to embed a version and channel; without them the build is a `0.0` stable development build. The [Rust checks](https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/rust.yaml) workflow runs `cargo fmt --check`, Clippy, the tests and a release build on Windows and Linux. Releases are still built from the C++ sources.
+The executable is written to `target/release/DotaManager-Rust` (`DotaManager-Rust.exe` on Windows, linked against the static MSVC runtime). Set the `APP_VERSION=vX.Y` and `APP_RELEASE_CHANNEL=stable|alpha` environment variables to embed a version and channel; without them the build is a `0.0` stable development build. The [Rust checks](https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/rust.yaml) workflow runs `cargo fmt --check`, Clippy, the tests and a release build on Windows and Linux. Rust builds are published separately to the `rust-latest` release by the [Rust Build & Release](https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/rust-release.yaml) workflow; the `latest` release is still built from the C++ sources.
 
 ### Tests and CI
 
