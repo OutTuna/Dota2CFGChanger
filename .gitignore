@@ -1,42 +1,3 @@
-# Prerequisites
-*.d
-
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
-
-# Build directories
-build/
-build-*/
-build-linux-check/
-build-syntax/
-
 # IDE
 .idea/
 .vscode/
@@ -46,23 +7,15 @@ build-syntax/
 .DS_Store
 
 *.AppImage
-/DotaManager
 /AppDir/
 /linux-artifact/
 /DotaManager-Windows/
 /DotaManager-Linux/
 /dotamanager.desktop
 /dotamanager.png
-/CMakeFiles/
-/CMakeCache.txt
-/cmake_install.cmake
-/_deps/
-/generated/
-/cmake-build-*/
 
 __pycache__/
 *.pyc
 
-/.ccache/
 
 /target/

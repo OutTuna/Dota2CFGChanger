@@ -1,6 +1,0 @@
-#pragma once
-#ifndef DOTA_APP_VERSION
-#define DOTA_APP_VERSION "@APP_VERSION_STRING@"
-#endif
-
-#define DOTA_RELEASE_CHANNEL "@APP_RELEASE_CHANNEL@"

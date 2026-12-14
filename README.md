@@ -5,8 +5,8 @@
 <p align="center">Your Dota 2 setup, on another Steam account.</p>
 
 <p align="center">
-  <a href="https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/build.yaml"><img src="https://img.shields.io/github/actions/workflow/status/OutTuna/Dota2CFGChanger/build.yaml?branch=main&amp;style=for-the-badge&amp;label=build" alt="Windows and Linux build status"></a>
-  <a href="https://github.com/OutTuna/Dota2CFGChanger/releases/latest"><img src="https://img.shields.io/badge/download-Latest-c95050?style=for-the-badge" alt="Download Latest"></a>
+  <a href="https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/rust-release.yaml"><img src="https://img.shields.io/github/actions/workflow/status/OutTuna/Dota2CFGChanger/rust-release.yaml?branch=rust-project&amp;style=for-the-badge&amp;label=build" alt="Windows and Linux build status"></a>
+  <a href="https://github.com/OutTuna/Dota2CFGChanger/releases/tag/rust-latest"><img src="https://img.shields.io/badge/download-Latest-c95050?style=for-the-badge" alt="Download Latest"></a>
 </p>
 
 <p align="center">
@@ -38,8 +38,8 @@ Copy your Dota 2 configuration between Steam accounts, with verified backups and
 
 | Platform | Standalone download | Run |
 | --- | --- | --- |
-| Windows x64 | [DotaManager.exe](https://github.com/OutTuna/Dota2CFGChanger/releases/latest/download/DotaManager.exe) | Open the executable. |
-| Linux x86_64 | [Dota2_CFG_Changer-x86_64.AppImage](https://github.com/OutTuna/Dota2CFGChanger/releases/latest/download/Dota2_CFG_Changer-x86_64.AppImage) | Make it executable, then launch it. |
+| Windows x64 | [DotaManager-Rust.exe](https://github.com/OutTuna/Dota2CFGChanger/releases/download/rust-latest/DotaManager-Rust.exe) | Open the executable. |
+| Linux x86_64 | [Dota2_CFG_Changer-x86_64.AppImage](https://github.com/OutTuna/Dota2CFGChanger/releases/download/rust-latest/Dota2_CFG_Changer-x86_64.AppImage) | Make it executable, then launch it. |
 
 ```sh
 chmod +x Dota2_CFG_Changer-x86_64.AppImage
@@ -98,16 +98,7 @@ Versioned standalone builds check for updates at startup. You can also use **Che
 
 The updater trusts GitHub and HTTPS certificate verification. Hashes from the same release do not protect against compromise of that publishing authority. See [security limits and signing requirements](docs/UPDATE_SECURITY.md).
 
-Use **Open GitHub release** if a verified download is unavailable. If the application folder is not writable, replace the file manually using the [release download](https://github.com/OutTuna/Dota2CFGChanger/releases/latest). Older builds without the installer need to be replaced manually once. Package-managed installations update through their package manager.
-
-### Alpha CI builds
-
-Pushes to an `alpha` branch run the Windows/Linux build and AppImage checks, then
-publish a separate **prerelease** tagged `<channel>-<version>-<run-id>-<attempt>`.
-They explicitly use `--latest=false`, never move/delete `latest` or create stable
-`vX.Y` tags, and are not offered through stable automatic updates. The window and
-Info identify the channel; the numeric version remains separate for comparisons.
-For a local channel build, pass `-DAPP_RELEASE_CHANNEL=alpha`.
+Use **Open GitHub release** if a verified download is unavailable. If the application folder is not writable, replace the file manually using the [release download](https://github.com/OutTuna/Dota2CFGChanger/releases/tag/rust-latest).
 
 ### Settings and local data
 
@@ -124,9 +115,9 @@ On Windows, an existing `settings.json` is migrated to the registry and removed 
 
 ## Architecture
 
-**C++17 · Dear ImGui · GLFW · OpenGL**
+**Rust · egui / eframe · OpenGL**
 
-The window waits when nothing changes. Input, window events and background results request a redraw and wake the UI thread. Active interaction is paced toward 60 FPS; a minimized window skips ImGui layout, OpenGL rendering and buffer swaps.
+The window waits when nothing changes. Input, window events and background results request a redraw and wake the UI thread. eframe repaints only on demand, so an idle window does no layout or rendering.
 
 ```mermaid
 flowchart TB
@@ -141,11 +132,11 @@ flowchart TB
     subgraph loop["Main / UI thread"]
         direction TB
         input["Input and window events"] --> redraw["Request redraw"]
-        redraw --> wake["glfwPostEmptyEvent"]
+        redraw --> wake["request_repaint"]
         wake --> needed{"Redraw or animation?"}
         needed -->|"No"| wait["Wait for events"]
         wait -->|"Next event"| needed
-        needed -->|"Yes"| frame["Cached UI state → ImGui → OpenGL"]
+        needed -->|"Yes"| frame["Cached UI state → egui → OpenGL"]
         frame -->|"Next frame"| needed
     end
 
@@ -168,132 +159,65 @@ flowchart TB
     class redraw,wake,frame accent
 ```
 
-Account lists and labels are rebuilt when their data changes, rather than copied each frame. Status changes have a separate generation counter. A scan publishes account lists first; profile names keep loading in the background while copying and backups stay available. File operations, and the folder picker on Linux, run on one background worker; avatars use a pool of up to eight threads, and concurrent requests for the same Steam profile share the result. Network requests support cancellation, and workers are joined before GLFW shuts down. OpenGL texture uploads and cleanup stay on the UI thread.
-
-A local Windows Release validation recorded **zero rendered frames in each of two 120-second idle intervals**, one focused and one unfocused. CPU time was 0.031 s and 0.016 s respectively on a Ryzen 7 7700 / RTX 5070 system. These are observations from that test, not fixed resource-use guarantees for every driver or workload.
+Account lists and labels are rebuilt when their data changes, rather than copied each frame. Status changes have a separate generation counter. A scan publishes account lists first; profile names keep loading in the background while copying and backups stay available. File operations, and the folder picker on Linux, run on one background worker; avatars use a pool of up to eight threads, and concurrent requests for the same Steam profile share the result. Network requests support cancellation, and workers are stopped before the window closes. OpenGL texture uploads and cleanup stay on the UI thread.
 
 | Location | Responsibility |
 | --- | --- |
-| [`main.cpp`](main.cpp) | Window lifecycle, event-driven rendering and shutdown order. |
-| [`src/ui/`](src/ui) | ImGui views, cached presentation state, themes and avatar textures. |
-| [`src/core/`](src/core) | Scanning, shared profile data, file tasks, backups and update coordination. |
+| [`src/main.rs`](src/main.rs) · [`src/ui/mod.rs`](src/ui/mod.rs) | Entry point, window lifecycle, repaint wake-ups and shutdown order. |
+| [`src/ui/`](src/ui) | egui views, cached presentation state, themes and avatar textures. |
+| [`src/logic/`](src/logic) | Scanning, shared profile data, file tasks, backups and update coordination. |
 | [`src/network/`](src/network) | Cancellable Steam profile, avatar and release HTTP requests. |
 | [`src/platform/`](src/platform) | Native paths, settings storage, dialogs, fonts and updater processes. |
-| [`resources/`](resources) · [`cmake/`](cmake) | Icons, embedded themes and translations, build-time resource generation. |
+| [`resources/`](resources) · [`build.rs`](build.rs) | Icons, embedded themes and translations, version and Windows resources. |
 | [`tests/`](tests) · [`scripts/`](scripts) | Regression tests, build validation and packaging checks. |
 
 ## Build from source
 
-You need **Git, CMake 3.15+ and a C++17 compiler**. The first configuration needs internet access to fetch the pinned dependencies: Dear ImGui, GLFW, cpr/libcurl, nlohmann/json and stb.
-
-On Windows, install the Visual Studio **Desktop development with C++** workload and Windows SDK, then use a Visual Studio developer terminal.
-
-On Debian or Ubuntu, install the development packages first:
-
-```sh
-sudo apt install build-essential cmake git libgl1-mesa-dev libx11-dev \
-  libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev libssl-dev
-```
-
-Build on either platform:
-
-```sh
-git clone https://github.com/OutTuna/Dota2CFGChanger.git
-cd Dota2CFGChanger
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
-```
-
-| Toolchain | Output |
-| --- | --- |
-| Windows, Visual Studio generator | `build/Release/DotaManager.exe` |
-| Windows, single-config Ninja or Makefiles | `build/DotaManager.exe` |
-| Linux | `build/DotaManager` |
-
-The release workflow also packages the Linux binary as an AppImage.
-
-<details>
-<summary>CMake 4 and versioned local builds</summary>
-
-With CMake 4, add `-DCMAKE_POLICY_VERSION_MINIMUM=3.5` to the configure command for compatibility with older minimum-version declarations in the pinned dependencies:
-
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-```
-
-Pass `-DAPP_VERSION=x.y` to embed a local version. The default `0.0` development build skips automatic startup update checks; manual checks remain available.
-
-</details>
-
-### Rust version
-
-A Rust port lives beside the C++ sources and builds with Cargo. You need a current stable Rust toolchain from [rustup](https://rustup.rs); on Windows, also the Visual Studio C++ build tools and Windows SDK. On Debian or Ubuntu, install the development packages first:
+You need **Git** and a current stable **Rust** toolchain from [rustup](https://rustup.rs). On Windows, also install the Visual Studio C++ build tools and Windows SDK. On Debian or Ubuntu, install the development packages first:
 
 ```sh
 sudo apt install build-essential pkg-config libgl1-mesa-dev libx11-dev \
   libxrandr-dev libxcursor-dev libxi-dev libxkbcommon-dev libwayland-dev
 ```
 
+Build on either platform:
+
 ```sh
+git clone -b rust-project https://github.com/OutTuna/Dota2CFGChanger.git
+cd Dota2CFGChanger
 cargo build --release --locked
-cargo test --locked
 ```
 
-The executable is written to `target/release/DotaManager-Rust` (`DotaManager-Rust.exe` on Windows, linked against the static MSVC runtime). Set the `APP_VERSION=vX.Y` and `APP_RELEASE_CHANNEL=stable|alpha` environment variables to embed a version and channel; without them the build is a `0.0` stable development build. The [Rust checks](https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/rust.yaml) workflow runs `cargo fmt --check`, Clippy, the tests and a release build on Windows and Linux. Rust builds are published separately to the `rust-latest` release by the [Rust Build & Release](https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/rust-release.yaml) workflow; the `latest` release is still built from the C++ sources.
+The executable is written to `target/release/DotaManager-Rust` (`DotaManager-Rust.exe` on Windows, linked against the static MSVC runtime). The release workflow also packages the Linux binary as an AppImage.
+
+Set `APP_VERSION=vX.Y` and `APP_RELEASE_CHANNEL=stable|alpha` in the environment to embed a version and channel. The default `0.0` development build skips automatic startup update checks; manual checks remain available.
 
 ### Tests and CI
 
-Regression tests stay in `tests/` and have their own CMake configuration. They are disabled by default (`DOTAMANAGER_BUILD_TESTS=OFF`), are not linked into the application, and are not installed or included in the executable/AppImage release assets. Source archives keep the tests so contributors and package maintainers can reproduce the checks.
-
-Run the local checks with `bash scripts/run-all-checks.sh`; add `--full` to compile the GUI application too. The script runs workflow/version checks, Python checks, builds the test targets and executes CTest. `DOTAMANAGER_CHECK_BUILD_DIR` selects an existing build directory; `DOTAMANAGER_JSON_INCLUDE` overrides the JSON header path when dependency sources live elsewhere.
+Regression tests live in `tests/` and are not linked into the application or included in the release assets.
 
 ```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DDOTAMANAGER_BUILD_TESTS=ON
-cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
+cargo test --locked
 ```
 
-CTest labels separate `portable` checks from `process-integration` checks (`ctest --test-dir build -L portable` or `-L process-integration`). The additional sanitizer workflow runs regression and fault-injection tests with ASan/UBSan on Linux.
+Run all local checks with `bash scripts/run-all-checks.sh`; add `--full` to build the release executable too. The script runs workflow and version checks, the AppImage ABI checks, `cargo fmt --check`, Clippy and the tests.
 
-The regression suite covers cached UI state and redraw notifications, background file tasks, backups and restore, avatar cache recovery and cancellation, release validation, updater recovery and package-managed behavior.
+The regression suite covers cached UI state and redraw notifications, background file tasks, backups and restore, avatar cache recovery and cancellation, release validation and updater recovery.
 
-For the Python checks, from the repository root:
-
-```sh
-python3 tests/core_checks.py build/_deps/json-src/include
-python3 tests/prerelease_checks.py
-```
-
-For portable test work on macOS (the application itself remains unsupported), configure
-with `-DDOTAMANAGER_BUILD_TESTS=ON`, then build the test targets explicitly:
-
-```sh
-cmake --build build --target dotamanager_checks --parallel
-ctest --test-dir build --output-on-failure
-```
-
-This tests core logic and headless ImGui layout, not a macOS release or Windows/Linux GUI behavior.
-`tests/core_checks.py` accepts compiler instrumentation through `CXXFLAGS` and an OpenSSL prefix through `OPENSSL_ROOT_DIR` (on macOS it otherwise uses Homebrew).
-
-On Windows, use `python` instead if that is the command for your Python 3 installation.
-
-From an x64 MSVC developer shell, also validate the standalone executable and
-interrupted transfers using temporary fixtures:
+From an x64 MSVC developer shell, also validate the standalone executable:
 
 ```powershell
-python tests/windows_release_checks.py build/Release/DotaManager.exe
-python tests/windows_crash_checks.py
-python tests/windows_update_crash_checks.py build
+python tests/windows_release_checks.py target/release/DotaManager-Rust.exe
 ```
 
 | Workflow | Validation |
 | --- | --- |
-| [Windows + Linux](https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/build.yaml) | Release builds, regression tests, release-script and version checks, AppImage packaging with pinned, checksum-verified tools, and launch validation on Ubuntu 22.04 / 24.04. |
-| [Core sanitizers](https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/sanitizers.yaml) | Regression and fault-injection tests under ASan/UBSan for pull requests. |
+| [Rust checks](https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/rust.yaml) | Formatting, Clippy, tests and a release build on Windows and Linux. |
+| [Rust Build & Release](https://github.com/OutTuna/Dota2CFGChanger/actions/workflows/rust-release.yaml) | Release builds and tests, AppImage packaging with pinned, checksum-verified tools, launch and update validation on Ubuntu 22.04 / 24.04, and publishing to the `rust-latest` release. |
 
 ## Русский
 
-**Перенос конфигов Dota 2 между Steam-аккаунтами с бэкапами и восстановлением.** Скачайте [Windows EXE](https://github.com/OutTuna/Dota2CFGChanger/releases/latest/download/DotaManager.exe) или [Linux AppImage](https://github.com/OutTuna/Dota2CFGChanger/releases/latest/download/Dota2_CFG_Changer-x86_64.AppImage). Темы и переводы уже внутри; вход в Steam и API-ключ не нужны.
+**Перенос конфигов Dota 2 между Steam-аккаунтами с бэкапами и восстановлением.** Скачайте [Windows EXE](https://github.com/OutTuna/Dota2CFGChanger/releases/download/rust-latest/DotaManager-Rust.exe) или [Linux AppImage](https://github.com/OutTuna/Dota2CFGChanger/releases/download/rust-latest/Dota2_CFG_Changer-x86_64.AppImage). Темы и переводы уже внутри; вход в Steam и API-ключ не нужны.
 
 1. Закройте Dota 2 и Steam.
 2. Проверьте пути к `userdata` и нажмите кнопку сканирования.
