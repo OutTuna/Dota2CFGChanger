@@ -3,7 +3,7 @@ use crate::logic::error::{Error, Result};
 use crate::logic::file_ops::reject_config_link;
 use crate::logic::release_info::{ReleaseInfo, parse_release_info, parse_version};
 use crate::logic::ui_events;
-use crate::logic::update_install::prepare_update_install;
+use crate::logic::update_install::{UPDATES_DIR, prepare_update_install};
 use crate::network::update_transport::{download_update_asset, fetch_update_release};
 use crate::platform::config_dir;
 use std::cell::Cell;
@@ -237,7 +237,7 @@ fn download_into(hooks: &UpdateHooks, release: &ReleaseInfo, target: &Path, work
 }
 
 fn download_release(hooks: &UpdateHooks, release: &ReleaseInfo) -> Result<String> {
-    let root = (hooks.config_dir)().join("updates");
+    let root = (hooks.config_dir)().join(UPDATES_DIR);
     let folder = root.join(&release.version);
     reject_config_link(&root)?;
     reject_config_link(&folder)?;

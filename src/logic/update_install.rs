@@ -8,6 +8,8 @@ use crate::platform::update_process::{
     watch_update_parent,
 };
 use crate::platform::{config_dir, show_fatal_error};
+
+pub const UPDATES_DIR: &str = "updates-rust";
 use serde_json::{Value, json};
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
@@ -119,7 +121,7 @@ fn wait_ready(path: &Path, process: &UpdateProcess, seconds: u64, active: &dyn F
 }
 
 fn updates_root() -> Result<Option<PathBuf>> {
-    let root = config_dir().join("updates");
+    let root = config_dir().join(UPDATES_DIR);
     reject_config_link(&root)?;
     Ok(is_directory(&root).then_some(root))
 }
@@ -348,7 +350,7 @@ pub fn prepare_update_install(
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_nanos());
     let folder = config_dir()
-        .join("updates")
+        .join(UPDATES_DIR)
         .join(format!("installer-{}-{stamp}", current_process_id()));
     fs::create_dir_all(&folder)?;
     #[cfg(unix)]
@@ -392,7 +394,7 @@ fn mark_completed(job: &Path, folder: &Path, target: &Path) -> Option<()> {
     let named = job.file_name() == Some(OsStr::new("job.json"))
         && folder.file_name()?.to_str()?.starts_with("installer-");
     let root = fs::canonicalize(folder.parent()?).ok()?;
-    if named && root == fs::canonicalize(config_dir().join("updates")).ok()? {
+    if named && root == fs::canonicalize(config_dir().join(UPDATES_DIR)).ok()? {
         write_text(&folder.join("completed"), target.file_name()?.to_str()?).ok()?;
         cleanup_update_installers();
     }
