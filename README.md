@@ -20,6 +20,8 @@
 
 Copy your Dota 2 configuration between Steam accounts, with verified backups and a restore history. Choose the source, choose the destination, and confirm the transfer. No Steam login or API key required.
 
+This is the **Rust edition**. It is built, released and updated separately from the [C++ edition](https://github.com/OutTuna/Dota2CFGChanger/tree/main): its builds are published to the [`rust-latest`](https://github.com/OutTuna/Dota2CFGChanger/releases/tag/rust-latest) release and it only updates from there.
+
 ## Features
 
 | Transfer | Recover | Keep it lightweight |
@@ -124,7 +126,7 @@ flowchart TB
     subgraph background["Background workers"]
         direction LR
         scan["Scan<br>account lists first"] --> profiles["Profile names<br>copy stays available"]
-        files["File worker<br>preview · copy · backup · restore<br>Linux folder picker"]
+        files["File worker<br>preview · copy · backup · restore<br>Linux and macOS folder picker"]
         avatars["Avatar pool<br>up to 8 threads"]
         updates["Update check<br>and download"]
     end
@@ -159,7 +161,7 @@ flowchart TB
     class redraw,wake,frame accent
 ```
 
-Account lists and labels are rebuilt when their data changes, rather than copied each frame. Status changes have a separate generation counter. A scan publishes account lists first; profile names keep loading in the background while copying and backups stay available. File operations, and the folder picker on Linux, run on one background worker; avatars use a pool of up to eight threads, and concurrent requests for the same Steam profile share the result. Network requests support cancellation, and workers are stopped before the window closes. OpenGL texture uploads and cleanup stay on the UI thread.
+Account lists and labels are rebuilt when their data changes, rather than copied each frame. Status changes have a separate generation counter. A scan publishes account lists first; profile names keep loading in the background while copying and backups stay available. File operations, and the folder picker on Linux and macOS, run on one background worker; avatars use a pool of up to eight threads, and concurrent requests for the same Steam profile share the result. Network requests support cancellation, and workers are stopped before the window closes. OpenGL texture uploads and cleanup stay on the UI thread.
 
 | Location | Responsibility |
 | --- | --- |
@@ -217,7 +219,7 @@ python tests/windows_release_checks.py target/release/DotaManager-Rust.exe
 
 ## Русский
 
-**Перенос конфигов Dota 2 между Steam-аккаунтами с бэкапами и восстановлением.** Скачайте [Windows EXE](https://github.com/OutTuna/Dota2CFGChanger/releases/download/rust-latest/DotaManager-Rust.exe) или [Linux AppImage](https://github.com/OutTuna/Dota2CFGChanger/releases/download/rust-latest/Dota2_CFG_Changer-x86_64.AppImage). Темы и переводы уже внутри; вход в Steam и API-ключ не нужны.
+**Перенос конфигов Dota 2 между Steam-аккаунтами с бэкапами и восстановлением.** Это **Rust-версия**: она собирается, выпускается и обновляется отдельно от [C++ версии](https://github.com/OutTuna/Dota2CFGChanger/tree/main), только из релиза [`rust-latest`](https://github.com/OutTuna/Dota2CFGChanger/releases/tag/rust-latest). Скачайте [Windows EXE](https://github.com/OutTuna/Dota2CFGChanger/releases/download/rust-latest/DotaManager-Rust.exe) или [Linux AppImage](https://github.com/OutTuna/Dota2CFGChanger/releases/download/rust-latest/Dota2_CFG_Changer-x86_64.AppImage). Темы и переводы уже внутри; вход в Steam и API-ключ не нужны.
 
 1. Закройте Dota 2 и Steam.
 2. Проверьте пути к `userdata` и нажмите кнопку сканирования.
@@ -230,10 +232,9 @@ python tests/windows_release_checks.py target/release/DotaManager-Rust.exe
 
 Идентичные конфиги не перезаписываются. В списках доступен поиск; правый клик открывает меню папки аккаунта. Для прерванных операций см. [инструкцию восстановления](docs/RECOVERY.md).
 
-Обновление доверяет GitHub и проверке HTTPS; SHA-256 не является независимой подписью автора ([подробнее](docs/UPDATE_SECURITY.md)). Обновление скачивается по нажатию. После проверки размера и SHA-256 программа закроется, помощник заменит её файл по текущему пути и запустит новую версию. При ошибке замены или запуска он попытается восстановить предыдущую. Старые скачанные обновления удаляются при следующем запуске. Для обновления нужна запись в папку приложения; пакетные установки обновляются через пакетный менеджер.
+Обновление доверяет GitHub и проверке HTTPS; SHA-256 не является независимой подписью автора ([подробнее](docs/UPDATE_SECURITY.md)). Обновление скачивается по нажатию. После проверки размера и SHA-256 программа закроется, помощник заменит её файл по текущему пути и запустит новую версию. При ошибке замены или запуска он попытается восстановить предыдущую. Старые скачанные обновления удаляются при следующем запуске. Для обновления нужна запись в папку приложения.
 
 Бэкапы, аватары, загрузки и свои темы (папка `themes`) находятся в `%APPDATA%\DotaManager` на Windows или `$XDG_CONFIG_HOME/DotaManager` / `~/.config/DotaManager` на Linux. Настройки Windows хранятся в `HKCU\Software\OutTuna\Dota2CFGChanger`, значение `Settings`; на Linux — в `settings.json` внутри каталога DotaManager.
-
 
 ## License and thanks
 
