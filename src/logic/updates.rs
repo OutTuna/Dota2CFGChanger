@@ -1,6 +1,6 @@
 use crate::logic::checksum::file_sha256;
 use crate::logic::error::{Error, Result};
-use crate::logic::file_ops::reject_config_link;
+use crate::logic::file_ops::{reject_config_link, with_suffix};
 use crate::logic::release_info::{ReleaseInfo, parse_release_info, parse_version};
 use crate::logic::ui_events;
 use crate::logic::update_install::{UPDATES_DIR, prepare_update_install};
@@ -186,12 +186,6 @@ fn is_regular_file(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|metadata| metadata.file_type().is_file())
 }
 
-fn appended(path: &Path, suffix: &str) -> PathBuf {
-    let mut value = path.as_os_str().to_owned();
-    value.push(suffix);
-    PathBuf::from(value)
-}
-
 fn report_progress(now: u64, size: u64, last_notice: &Cell<Option<Instant>>) -> bool {
     let mut state = state();
     let clock = Instant::now();
@@ -259,7 +253,7 @@ fn download_release(hooks: &UpdateHooks, release: &ReleaseInfo) -> Result<String
         }
         return Ok(location);
     }
-    let workspace = appended(&target, ".download");
+    let workspace = with_suffix(&target, ".download");
     fs::create_dir(&workspace).map_err(|error| {
         if error.kind() == std::io::ErrorKind::AlreadyExists {
             Error::other(format!(

@@ -1,6 +1,6 @@
 use crate::logic::checksum::file_sha256;
 use crate::logic::error::{Error, Result};
-use crate::logic::file_ops::reject_config_link;
+use crate::logic::file_ops::{reject_config_link, with_suffix};
 use crate::logic::release_info::{MAX_UPDATE_BYTES, ReleaseInfo, json_unsigned, parse_version};
 use crate::platform::update_process::{
     UpdateProcess, current_process_id, launch_update_process, maximum_update_process_id,
@@ -8,14 +8,14 @@ use crate::platform::update_process::{
     watch_update_parent,
 };
 use crate::platform::{config_dir, show_fatal_error};
-
-pub const UPDATES_DIR: &str = "updates-rust";
 use serde_json::{Value, json};
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+pub const UPDATES_DIR: &str = "updates-rust";
 
 #[derive(Debug, Clone, Default)]
 pub struct UpdateInstallJob {
@@ -25,18 +25,12 @@ pub struct UpdateInstallJob {
     pub parent: u64,
 }
 
-fn appended(path: &Path, suffix: &str) -> PathBuf {
-    let mut value = path.as_os_str().to_owned();
-    value.push(suffix);
-    PathBuf::from(value)
-}
-
 fn backup_path(target: &Path) -> PathBuf {
-    appended(target, ".update-old")
+    with_suffix(target, ".update-old")
 }
 
 fn staged_path(target: &Path) -> PathBuf {
-    appended(target, ".update-new")
+    with_suffix(target, ".update-new")
 }
 
 fn text(path: &Path) -> Result<&str> {

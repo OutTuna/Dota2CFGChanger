@@ -5,6 +5,7 @@ use crate::logic::file_ops::{
     path_text, reject_config_link, remove_all, replace_config_directory, require_config_space, target_status,
     weakly_canonical, with_suffix,
 };
+use crate::logic::release_info::json_unsigned;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use std::fs;
@@ -114,13 +115,7 @@ fn metadata(folder: &Path) -> Result<Value> {
         .into_iter::<Value>()
         .next()
         .ok_or_else(|| Error::other("Backup description is empty"))??;
-    let format = field(&value, "format")?
-        .as_u64()
-        .ok_or_else(|| Error::other("Expected a non-negative integer"))?;
-    if format > 1 {
-        return Err(Error::other("Integer is out of range"));
-    }
-    if format != 1 {
+    if json_unsigned(field(&value, "format")?, 1)? != 1 {
         return Err(invalid());
     }
     Ok(value)
@@ -207,7 +202,7 @@ fn build_backup(
     fs::rename(&pending, &path)?;
     Ok(ConfigBackup {
         path,
-        destination: weakly_canonical(destination)?,
+        destination: target,
         account: account.to_string(),
         date,
     })

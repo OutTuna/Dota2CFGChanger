@@ -2,12 +2,13 @@ use crate::logic::backups::copy_config_with_backup;
 use crate::logic::config_preview::{ConfigPreview, preview_config_transfer};
 use crate::logic::error::{Error, Result};
 use crate::logic::file_ops::{
-    default_steam_userdata, normalize_user_path, reject_config_link, write_file_atomic,
+    default_steam_userdata, normalize_user_path, reject_config_link, with_suffix, write_file_atomic,
 };
 use crate::logic::file_tasks::{
     FileTaskCompletion, file_tasks_busy, file_tasks_request_stop, file_tasks_shutdown, file_tasks_start,
 };
 use crate::logic::localization::{language_code, set_language};
+use crate::logic::release_info::json_unsigned;
 use crate::logic::ui_events;
 use crate::network::steam_api;
 use crate::platform::config_dir;
@@ -236,16 +237,6 @@ fn settings_json() -> String {
     serde_json::to_string(&settings).unwrap_or_default()
 }
 
-fn json_unsigned(value: &Value, maximum: u64) -> std::result::Result<u64, String> {
-    let number = value
-        .as_u64()
-        .ok_or_else(|| "Expected a non-negative integer".to_string())?;
-    if number > maximum {
-        return Err("Integer is out of range".to_string());
-    }
-    Ok(number)
-}
-
 fn string_field(
     object: &serde_json::Map<String, Value>,
     key: &str,
@@ -266,7 +257,7 @@ fn apply_settings(encoded: &[u8], default_path: &str, migrate: bool) -> std::res
     let source = string_field(object, "src", default_path)?;
     let destination = string_field(object, "dst", default_path)?;
     let theme = match object.get("theme") {
-        Some(value) => json_unsigned(value, MAX_THEME)?,
+        Some(value) => json_unsigned(value, MAX_THEME).map_err(|error| error.to_string())?,
         None => 0,
     };
     let language = string_field(object, "language", "en")?;
@@ -381,9 +372,7 @@ fn write_settings(saved: &mut String) -> Result<()> {
         let Some(invalid) = state.invalid.as_ref() else {
             return Ok(());
         };
-        let mut recovery = settings_path().into_os_string();
-        recovery.push(".invalid");
-        let recovery = PathBuf::from(recovery);
+        let recovery = with_suffix(&settings_path(), ".invalid");
         reject_config_link(&recovery)?;
         if recovery.exists() {
             if !fs::read(&recovery).is_ok_and(|bytes| bytes == *invalid) {
