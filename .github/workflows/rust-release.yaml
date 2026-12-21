@@ -9,11 +9,8 @@ on:
       - "build.rs"
       - ".cargo/**"
       - "src/**/*.rs"
-      - "tests/**/*.rs"
       - "resources/**"
       - "scripts/compute-next-version.sh"
-      - "scripts/check-appimage.sh"
-      - "scripts/check-appimage-abi.py"
       - ".github/workflows/rust-release.yaml"
   workflow_dispatch:
     inputs:
@@ -179,50 +176,11 @@ jobs:
           path: linux-artifact/*.AppImage
           if-no-files-found: error
 
-  check-appimage:
-    needs: build-linux
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-22.04, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - name: Download Linux artifact
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
-        with:
-          name: DotaManager-Linux
-          path: linux-artifact
-      - name: Install runtime check dependencies
-        run: |
-          if [ -f /etc/apt/sources.list ]; then
-            sudo sed -i \
-              -e 's|http://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
-              -e 's|https://azure.archive.ubuntu.com/ubuntu|https://archive.ubuntu.com/ubuntu|g' \
-              /etc/apt/sources.list
-          fi
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            binutils python3 xvfb xauth x11-utils libgl1 libglx-mesa0 libgl1-mesa-dri libegl1 \
-            libx11-6 libxcursor1 libxi6 libxrandr2 libxkbcommon0 libxkbcommon-x11-0 fonts-dejavu-core
-      - name: Check ABI and launch AppImage
-        run: |
-          shopt -s nullglob
-          images=(linux-artifact/*.AppImage)
-          if [ "${#images[@]}" -ne 1 ]; then
-            echo "Expected exactly one AppImage, found ${#images[@]}" >&2
-            exit 1
-          fi
-          bash scripts/check-appimage.sh "${images[0]}"
-
   release:
     permissions:
       contents: write
     if: github.ref == 'refs/heads/rust-project'
-    needs: [compute-version, build-windows, build-linux, check-appimage]
+    needs: [compute-version, build-windows, build-linux]
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

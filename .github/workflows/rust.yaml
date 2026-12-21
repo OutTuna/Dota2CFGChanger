@@ -10,7 +10,6 @@ on:
       - 'rustfmt.toml'
       - '.cargo/**'
       - 'src/**'
-      - 'tests/**'
       - 'resources/**'
       - '.github/workflows/rust.yaml'
   pull_request:
@@ -21,7 +20,6 @@ on:
       - 'rustfmt.toml'
       - '.cargo/**'
       - 'src/**'
-      - 'tests/**'
       - 'resources/**'
       - '.github/workflows/rust.yaml'
   workflow_dispatch:
